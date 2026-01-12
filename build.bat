@@ -10,6 +10,6 @@ echo [2/2] Building exe...
 pyinstaller --noconfirm --onefile --windowed --name "PasswordGenerator" password_generator.py
 echo.
 echo ================================
-echo Done\! File: dist\PasswordGenerator.exe
+echo Done! File: dist\PasswordGenerator.exe
 echo ================================
 pause

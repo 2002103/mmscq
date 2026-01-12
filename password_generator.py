@@ -11,11 +11,36 @@ import random
 import json
 import os
 import sys
+import base64
+import hashlib
 from datetime import datetime
 
 # 设置主题
 ctk.set_appearance_mode("dark")
 ctk.set_default_color_theme("blue")
+
+
+def get_key():
+    """生成加密密钥"""
+    unique_id = f"{os.getlogin()}@PasswordGenerator"
+    return hashlib.sha256(unique_id.encode()).digest()
+
+def encrypt_data(data: str) -> str:
+    """加密数据"""
+    key = get_key()
+    data_bytes = data.encode('utf-8')
+    # XOR 加密
+    encrypted = bytes([data_bytes[i] ^ key[i % len(key)] for i in range(len(data_bytes))])
+    return base64.b64encode(encrypted).decode('utf-8')
+
+
+def decrypt_data(encrypted_str: str) -> str:
+    """解密数据"""
+    key = get_key()
+    encrypted = base64.b64decode(encrypted_str.encode('utf-8'))
+    # XOR 解密
+    decrypted = bytes([encrypted[i] ^ key[i % len(key)] for i in range(len(encrypted))])
+    return decrypted.decode('utf-8')
 
 
 class ModernPasswordGenerator(ctk.CTk):
@@ -114,11 +139,23 @@ class ModernPasswordGenerator(ctk.CTk):
         card.pack(fill="both", expand=True)
 
         # 账号输入
+        account_label_frame = ctk.CTkFrame(card, fg_color="transparent")
+        account_label_frame.pack(fill="x", padx=25, pady=(25, 5))
+
         ctk.CTkLabel(
-            card, text="账号名称",
+            account_label_frame, text="账号名称",
             font=ctk.CTkFont(size=13, weight="bold"),
             text_color="#a0a0b0"
-        ).pack(anchor="w", padx=25, pady=(25, 5))
+        ).pack(side="left")
+
+        ctk.CTkButton(
+            account_label_frame, text="随机",
+            width=50, height=24,
+            font=ctk.CTkFont(size=11),
+            fg_color="#00b894", hover_color="#00a885",
+            corner_radius=5,
+            command=self.generate_random_account
+        ).pack(side="right")
 
         self.account_entry = ctk.CTkEntry(
             card, height=45,
@@ -227,7 +264,7 @@ class ModernPasswordGenerator(ctk.CTk):
             font=ctk.CTkFont(size=16, family="Consolas"),
             fg_color="transparent", border_width=0,
             justify="center",
-            state="normal"
+            placeholder_text="点击生成或手动输入密码..."
         )
         self.password_display.pack(side="left", fill="x", expand=True, padx=(15, 0))
 
@@ -383,6 +420,14 @@ class ModernPasswordGenerator(ctk.CTk):
     def on_length_change(self, value):
         self.length_value.configure(text=str(int(value)))
 
+    def generate_random_account(self):
+        """生成随机账号"""
+        prefix = random.choice(['user', 'account', 'test', 'admin', 'guest'])
+        suffix = ''.join(random.choices(string.ascii_lowercase + string.digits, k=6))
+        account = f"{prefix}_{suffix}"
+        self.account_entry.delete(0, "end")
+        self.account_entry.insert(0, account)
+
     def generate_password(self):
         length = self.length_var.get()
 
@@ -444,14 +489,14 @@ class ModernPasswordGenerator(ctk.CTk):
 
     def save_password(self):
         account = self.account_entry.get().strip()
-        password = self.password_display.get()
+        password = self.password_display.get().strip()
         remark = self.remark_entry.get().strip()
 
         if not account:
             messagebox.showwarning("警告", "请输入账号名称！")
             return
         if not password:
-            messagebox.showwarning("警告", "请先生成密码！")
+            messagebox.showwarning("警告", "请输入或生成密码！")
             return
 
         entry = {
@@ -485,14 +530,19 @@ class ModernPasswordGenerator(ctk.CTk):
         if os.path.exists(self.data_file):
             try:
                 with open(self.data_file, 'r', encoding='utf-8') as f:
-                    return json.load(f)
+                    encrypted_str = f.read()
+                if encrypted_str:
+                    decrypted = decrypt_data(encrypted_str)
+                    return json.loads(decrypted)
             except:
                 return []
         return []
 
     def save_to_file(self):
+        data = json.dumps(self.saved_passwords, ensure_ascii=False)
+        encrypted_str = encrypt_data(data)
         with open(self.data_file, 'w', encoding='utf-8') as f:
-            json.dump(self.saved_passwords, f, ensure_ascii=False, indent=2)
+            f.write(encrypted_str)
 
 
 if __name__ == "__main__":
